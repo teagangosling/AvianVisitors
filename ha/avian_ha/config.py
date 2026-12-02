@@ -57,6 +57,7 @@ class Settings:
     # Fallback chain beyond the bundled art.
     wikipedia_fallback: bool = True
     cutout_model: Path | None = Path("/app/models/cutout.onnx")
+    plates: Path | None = Path("/app/plates.json")
     user_agent: str = "AvianVisitors-HA/1.0 (+https://github.com/teagangosling/AvianVisitors)"
 
     collage_width: int = 1200
@@ -68,6 +69,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         model = os.environ.get("CUTOUT_MODEL", "/app/models/cutout.onnx").strip()
+        plates = os.environ.get("PLATES_FILE", "/app/plates.json").strip()
         return cls(
             mqtt_host=os.environ.get("MQTT_HOST", cls.mqtt_host),
             mqtt_port=_int("MQTT_PORT", cls.mqtt_port),
@@ -85,6 +87,7 @@ class Settings:
             font_path=Path(os.environ.get("FONT_PATH", str(cls.font_path))),
             wikipedia_fallback=_bool("WIKIPEDIA_FALLBACK", cls.wikipedia_fallback),
             cutout_model=Path(model) if model else None,
+            plates=Path(plates) if plates else None,
             user_agent=os.environ.get("USER_AGENT", cls.user_agent),
             collage_width=_int("COLLAGE_WIDTH", cls.collage_width),
             collage_height=_int("COLLAGE_HEIGHT", cls.collage_height),

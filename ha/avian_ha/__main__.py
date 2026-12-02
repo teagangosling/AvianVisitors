@@ -47,7 +47,8 @@ class Bridge:
         self.cfg = cfg
         cfg.data_dir.mkdir(parents=True, exist_ok=True)
         self.resolver = ImageResolver(cfg.assets_dir, cfg.data_dir, wikipedia=cfg.wikipedia_fallback,
-                                      cutout_model=cfg.cutout_model, user_agent=cfg.user_agent)
+                                      cutout_model=cfg.cutout_model, user_agent=cfg.user_agent,
+                                      plates=cfg.plates)
         self.state = DayState(cfg.data_dir / "state.json")
         self.queue: queue.Queue[Detection | None] = queue.Queue(maxsize=500)
         self.stop = threading.Event()

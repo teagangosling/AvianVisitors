@@ -17,6 +17,12 @@ RUN case "$CUTOUT_MODEL" in \
     esac \
  && echo "$want  /model.onnx" | sha256sum -c - \
  && chmod 0644 /model.onnx
+# Plate index (Wikimedia Commons file + crop box per species) from the
+# backyard-birds Tesserae widget, AGPL: fetched at build, not vendored here.
+ARG PLATES_REF=38d843d337a9df9935370c7c11a566647038ea8c
+ARG PLATES_SHA256=c8e6713b7bc92500a4d9e0833c926cae6e43b6497b71e24ff2a1397fd67f938b
+ADD https://raw.githubusercontent.com/dmellok/tesserae-widget-backyard-birds/${PLATES_REF}/plates.json /plates.json
+RUN echo "$PLATES_SHA256  /plates.json" | sha256sum -c - && chmod 0644 /plates.json
 
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 \
@@ -31,6 +37,7 @@ COPY ha/requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY --from=model /model.onnx /app/models/cutout.onnx
+COPY --from=model /plates.json /app/plates.json
 COPY avian/frontend/fonts/Caveat.ttf avian/frontend/fonts/OFL-Caveat.txt /app/fonts/
 COPY avian/assets/cutouts /app/assets/cutouts
 COPY avian/assets/illustrations /app/assets/illustrations

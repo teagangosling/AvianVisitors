@@ -108,6 +108,39 @@ def test_resolver_chain(tmp_path):
     assert "rara-avis" in json.loads((data / "image-misses.json").read_text())
 
 
+def test_plate_wins_over_illustration_and_is_cached(tmp_path):
+    assets, data = tmp_path / "assets", tmp_path / "data"
+    _png(assets / "illustrations" / "calypte-anna.png")
+    index = tmp_path / "plates.json"
+    index.write_text(json.dumps({"plates": {"Calypte anna": {
+        "file": "Anna's Hummingbird.jpg", "box": [0.25, 0.5, 0.75, 1.0],
+        "source": "Audubon, The Birds of America", "artist": "John James Audubon", "license": "Public domain"}}}))
+    r = ImageResolver(assets, data, wikipedia=False, cutout_model=None, plates=index)
+    # A scan: cream paper with a painted (noisy, so over _usable's 1 KB) 100x60 bird inside the box.
+    page = Image.new("RGB", (400, 200), (236, 226, 202))
+    page.paste(Image.effect_noise((100, 60), 40).convert("RGB"), (150, 120))
+    scan = io.BytesIO()
+    page.save(scan, format="JPEG", quality=95)
+    urls = []
+    r._get = lambda url: urls.append(url) or scan.getvalue()
+
+    hb = parse(json.dumps(BIRDNET_GO))
+    assert r.resolve(hb, fetch=False).kind == "illustration"  # not fetched yet: the collage path never fetches
+    plate = r.resolve(hb)
+    assert plate.kind == "plate" and "Audubon" in plate.credit
+    assert urls == ["https://commons.wikimedia.org/wiki/Special:FilePath/Anna%27s%20Hummingbird.jpg?width=2000"]
+    with Image.open(plate.path) as cut:  # cropped to the box, then the paper flooded away
+        assert cut.mode == "RGBA" and abs(cut.width - 100) <= 6 and abs(cut.height - 60) <= 6
+        assert cut.getpixel((cut.width // 2, cut.height // 2))[3] == 255
+    assert r.resolve(hb, fetch=False).kind == "plate" and len(urls) == 1  # cached
+
+    # A plate that fails to download falls back to the art, and isn't retried at once.
+    r2 = ImageResolver(assets, tmp_path / "d2", wikipedia=False, cutout_model=None, plates=index)
+    r2._get = lambda url: (_ for _ in ()).throw(OSError("offline"))
+    assert r2.resolve(hb).kind == "illustration"
+    assert "plate:calypte-anna" in json.loads((tmp_path / "d2" / "image-misses.json").read_text())
+
+
 def test_collage_renders(tmp_path):
     imgs = [_png(tmp_path / f"b{i}.png", (180 + i * 30, 140)) for i in range(5)]
     vs = [collage.Visitor(f"Bird {i}", f"Avis b{i}", p, i + 1) for i, p in enumerate(imgs)]
